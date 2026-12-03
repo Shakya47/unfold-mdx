@@ -1,8 +1,12 @@
 # Dependencies
 node_modules/
+/.pnpm-store/
 
 # Production Build
 dist/
+
+# Local launch materials
+/launch/
 
 # Project Specifications & Tickets
 specs_tickets/

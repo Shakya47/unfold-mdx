@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
   plugins: [react()],
-  base: "/unfold-mdx/",
-});
+  base: command === "build" || isPreview ? "/unfold-mdx/" : "/",
+}));

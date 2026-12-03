@@ -10,10 +10,11 @@
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {
+    "@unfold-mdx/react": "file:..",
+    "mermaid": "^12.4.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "shiki": "^1.0.0",
-    "@unfold-mdx/react": "file:.."
+    "shiki": "^1.0.0"
   },
   "devDependencies": {
     "@types/react": "^18.2.0",

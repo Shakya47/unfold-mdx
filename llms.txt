@@ -1,0 +1,148 @@
+# @unfold-mdx/react (v0.1.0) — AI Agent Implementation & Content Guide
+
+Progressive-depth prose, code, and visual explanations for React + MDX.
+This file is written for AI coding agents integrating `@unfold-mdx/react` or authoring step-by-step walkthrough content (prose, code, diagrams, and images).
+
+## Package Entrypoints
+- `@unfold-mdx/react`: `Depth`, `DepthLevel`, `DepthCode`, `DepthSlot`, `DepthVisual`, `VisualSnapshot`, `VisualRegion`, `DepthPrev`, `DepthNext`, `DepthIndicators`, `useDepth`, `sentenceDiff`, `codeDiff`
+- `@unfold-mdx/react/shiki`: `createShikiHighlighter`
+- `@unfold-mdx/react/diff`: `tokenize`, `sentenceDiff`, `codeDiff`
+- `@unfold-mdx/react/theme.css`: Optional default theme with CSS custom properties
+
+---
+
+## Part 1: Rules for Authoring Step-by-Step Content (Prose, Code & Images)
+
+`<Depth>` pairs `<DepthLevel>` (prose) and `<DepthCode>` (code) by position and diffs each step against the previous one. Follow every rule below:
+
+| Rule | Why |
+|---|---|
+| **2–7 steps**, each with a short purpose-based `label` (e.g. `"Initialize distances"`) | Labels power `aria-label`, screen-reader announcements, and `useDepth().labels` |
+| Pair `<DepthLevel>` and `<DepthCode>` **1:1** (unless using `show="prose"` or `show="code"`) | Missing a step in one list causes the shorter pane to clamp at its last snapshot |
+| Prose inside `<DepthLevel>` must be **plain sentences** (no Markdown bold `**`, backticks `` ` ``, lists, links, or `#` headings) | `DepthLevel` extracts plain text for `sentenceDiff`; Markdown syntax renders literally |
+| End every sentence with `.`, `!`, or `?` and **keep earlier sentences unchanged** | `sentenceDiff` splits on sentence boundaries; rewording earlier sentences highlights them as modified |
+| Each step must be a **cumulative snapshot**: repeat previous sentences + add 1–2 new ones; repeat the full code so far with the new lines applied | Highlights are computed as a diff against step `i - 1`; disconnected steps highlight everything |
+| Use **one `lang`** across `<DepthCode>` steps in a single `<Depth>` | One code pane, one Shiki highlighter |
+| For **images/screenshots**, wrap in `<DepthVisual>` + `<VisualSnapshot>` + `<VisualRegion>` using **normalized `0..1` coordinates** (`bounds={{ x, y, width, height }}`) and a clear `label` | Percentage-based `0..1` bounds stay aligned when images resize; `label` provides non-color accessibility |
+| For **Mermaid / SVG diagrams**, pass `targets={{ [stepIndex]: ["nodeOrEdgeId"] }}` and `targetLabels={{ [stepIndex]: "..." }}` to `<DepthVisual>` | Avoids fragile pixel positions; `DepthVisual` sets `data-unfold-visual-highlight="true"` automatically |
+| For **rich custom JSX** (tables, interactive widgets, extra panes), use `<DepthSlot area="...">` | Keeps rich React elements synced to `selectedIndex` without breaking plain-text diffing |
+
+---
+
+## Part 2: Choosing the Right Layout & Props (Implementation Guide)
+
+| Use Case | Recommended Props / Components |
+|---|---|
+| Standard prose + code side-by-side | `<Depth orientation="horizontal" indicators buttonVariant="arrow" resizable highlighter={highlighter}>` |
+| Code on left, prose on right (`T11`) | Add `paneOrder="code-prose"` (`ratio` still controls prose width) |
+| Stacked (mobile-friendly or long lines) | `orientation="vertical"` |
+| 2 panes on left + 1 diagram/image on right | `gridLayout="2-left-1-right"` with `<DepthSlot area="right">` (or `"1-left-2-right"`) |
+| Custom Prev / Next / Dot placement | Pass `controls={false}` and place `<DepthPrev />`, `<DepthNext />`, `<DepthIndicators />`, or `useDepth()` anywhere inside `<Depth>` |
+| Custom styling (Tailwind / CSS Modules) | Pass `className`, `style`, or `classNames={{ root, panes, prose, code, controls, resizer }}` directly on `<Depth>` |
+| Client-resizable split panes | Add `resizable` (`minRatio={0.2}`, `maxRatio={0.8}`, `onRatioChange`) |
+
+---
+
+## Part 3: Canonical Copy-Pasteable Examples
+
+### Example A: Prose + TypeScript + Shiki + Resizable Divider
+```tsx
+import { useMemo } from "react";
+import { Depth, DepthLevel, DepthCode } from "@unfold-mdx/react";
+import { createShikiHighlighter } from "@unfold-mdx/react/shiki";
+import "@unfold-mdx/react/theme.css";
+
+export function MutexWalkthrough() {
+  const highlighter = useMemo(
+    () => createShikiHighlighter({ theme: "github-dark", langs: ["cpp"] }),
+    []
+  );
+
+  return (
+    <Depth orientation="horizontal" indicators buttonVariant="arrow" resizable highlighter={highlighter}>
+      <DepthLevel label="Wait for the condition">
+        The consumer locks the mutex and sleeps until the buffer has an item.
+      </DepthLevel>
+      <DepthLevel label="Take the item and wake a producer">
+        The consumer locks the mutex and sleeps until the buffer has an item. Then it takes the item and signals the producers' condition, so only a producer wakes.
+      </DepthLevel>
+
+      <DepthCode lang="cpp">{`pthread_mutex_lock(&m);
+while (count == 0) {
+  pthread_cond_wait(&fill, &m);
+}`}</DepthCode>
+      <DepthCode lang="cpp">{`pthread_mutex_lock(&m);
+while (count == 0) {
+  pthread_cond_wait(&fill, &m);
+}
+int item = get();
+pthread_cond_signal(&empty);
+pthread_mutex_unlock(&m);`}</DepthCode>
+    </Depth>
+  );
+}
+```
+
+### Example B: 2-Left / 1-Right Grid with Image Regions (`DepthVisual`)
+```tsx
+import { Depth, DepthLevel, DepthCode, DepthSlot, DepthVisual, VisualSnapshot, VisualRegion } from "@unfold-mdx/react";
+
+export function ArchitectureWalkthrough() {
+  return (
+    <Depth gridLayout="2-left-1-right" indicators>
+      <DepthLevel label="Client request">The browser sends a request to the edge cache.</DepthLevel>
+      <DepthLevel label="Origin fallback">The browser sends a request to the edge cache. On a cache miss, the edge fetches from the origin.</DepthLevel>
+
+      <DepthCode lang="ts">{`const cached = await cache.match(req);`}</DepthCode>
+      <DepthCode lang="ts">{`const cached = await cache.match(req);
+if (!cached) return fetch(originUrl);`}</DepthCode>
+
+      <DepthSlot area="right">
+        <DepthVisual
+          targetLabels={{
+            0: "Edge cache receives the incoming browser request.",
+            1: "Origin server handles the cache miss.",
+          }}
+        >
+          <VisualSnapshot>
+            <img src="/arch-diagram.png" alt="Request flow from browser to edge cache and origin" style={{ width: "100%", display: "block" }} />
+            <VisualRegion step={0} bounds={{ x: 0.12, y: 0.25, width: 0.28, height: 0.3 }} label="Edge cache" />
+            <VisualRegion step={1} bounds={{ x: 0.58, y: 0.25, width: 0.3, height: 0.3 }} label="Origin server" />
+          </VisualSnapshot>
+        </DepthVisual>
+      </DepthSlot>
+    </Depth>
+  );
+}
+```
+
+### Example C: Custom Control Placement (`useDepth` + Headless Triggers)
+```tsx
+import { Depth, DepthLevel, DepthPrev, DepthNext, DepthIndicators, useDepth } from "@unfold-mdx/react";
+
+function HeaderBar() {
+  const { selectedIndex, totalSteps, labels } = useDepth();
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <span>{selectedIndex + 1}/{totalSteps}: {labels[selectedIndex]}</span>
+      <DepthPrev>Back</DepthPrev>
+      <DepthIndicators />
+      <DepthNext>Forward</DepthNext>
+    </div>
+  );
+}
+
+<Depth controls={false}>
+  <HeaderBar />
+  <DepthLevel label="Intro">First step.</DepthLevel>
+  <DepthLevel label="Details">First step. Second step.</DepthLevel>
+</Depth>
+```
+
+---
+
+## Part 4: Styling & Test Selectors
+- **Root & Panes:** `[data-unfold-root]`, `[data-unfold-panes]`, `[data-unfold-pane="prose"|"code"|"slot"]`, `[data-unfold-area]`, `[data-unfold-resizer]`
+- **Diffs:** `[data-sentence="added"|"equal"]`, `[data-code-line="added"|"changed"|"equal"]`, `[data-enter="true"]`
+- **Controls:** `[data-unfold-controls]`, `[data-unfold-prev]`, `[data-unfold-next]`, `[data-unfold-indicators]`, `[data-unfold-dot][data-active="true"]`
+- **Visuals:** `[data-unfold-visual]`, `[data-unfold-snapshot]`, `[data-unfold-region]`, `[data-unfold-visual-highlight="true"]`, `[data-unfold-visual-status]`, `[data-unfold-announcer]`

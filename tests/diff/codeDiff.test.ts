@@ -72,4 +72,54 @@ describe("codeDiff", () => {
       }
     ]);
   });
+
+  it("handles re-indented code block with ignoreWhitespace: true (default)", () => {
+    const prev = "const a = 1;\nconst b = 2;";
+    const next = "if (condition) {\n  const a = 1;\n  const b = 2;\n}";
+    const diff = codeDiff(prev, next);
+
+    expect(diff).toEqual([
+      {
+        kind: "added",
+        tokens: [
+          { kind: "added", text: "if" },
+          { kind: "added", text: " " },
+          { kind: "added", text: "(" },
+          { kind: "added", text: "condition" },
+          { kind: "added", text: ")" },
+          { kind: "added", text: " " },
+          { kind: "added", text: "{" },
+        ],
+      },
+      { kind: "equal", line: "  const a = 1;" },
+      { kind: "equal", line: "  const b = 2;" },
+      {
+        kind: "added",
+        tokens: [{ kind: "added", text: "}" }],
+      },
+    ]);
+  });
+
+  it("distinguishes line additions from line modifications when block is re-indented", () => {
+    const prev = "lineA;\nlineB;";
+    const next = "// header\n  lineA;\n  lineB;";
+
+    const diffTrue = codeDiff(prev, next, { ignoreWhitespace: true });
+    // "// header" is recognized as an added line
+    expect(diffTrue[0].kind).toBe("added");
+    expect(diffTrue[1]).toEqual({ kind: "equal", line: "  lineA;" });
+    expect(diffTrue[2]).toEqual({ kind: "equal", line: "  lineB;" });
+
+    const diffFalse = codeDiff(prev, next, { ignoreWhitespace: false });
+    // Without ignoreWhitespace, "// header" is misaligned with "lineA;" as a changed line
+    expect(diffFalse[0].kind).toBe("changed");
+  });
+
+  it("preserves new leading and trailing whitespace, with an opt-in to highlight it", () => {
+    const prev = "print('a b')";
+    const next = "  print('a b')\t";
+    expect(codeDiff(prev, next)).toEqual([{ kind: "equal", line: next }]);
+    expect(codeDiff(prev, next, { ignoreWhitespace: false })[0].kind).toBe("changed");
+    expect(codeDiff(prev, "print('ab')")[0].kind).toBe("changed");
+  });
 });

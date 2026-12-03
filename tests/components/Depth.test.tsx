@@ -1,5 +1,5 @@
 import React from "react";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
@@ -7,6 +7,8 @@ import "@testing-library/jest-dom/vitest";
 import { Depth } from "../../src/components/Depth.js";
 import { DepthLevel } from "../../src/components/DepthLevel.js";
 import { DepthCode } from "../../src/components/DepthCode.js";
+
+afterEach(() => vi.restoreAllMocks());
 
 // Helper to wait one animation frame (clearing justEntered)
 const waitAnimationFrame = () =>
@@ -47,10 +49,10 @@ describe("<Depth> Component", () => {
 
     const spans = container.querySelectorAll("[data-sentence]");
     expect(spans).toHaveLength(2);
-    // Since it's bootstrapped at level 0 (diff against empty), both sentences should be added
-    expect(spans[0]).toHaveAttribute("data-sentence", "added");
+    // Step 0 is the baseline and should never be highlighted
+    expect(spans[0]).toHaveAttribute("data-sentence", "equal");
     expect(spans[0].textContent?.trim()).toBe("Nuclear fission splits a heavy atom.");
-    expect(spans[1]).toHaveAttribute("data-sentence", "added");
+    expect(spans[1]).toHaveAttribute("data-sentence", "equal");
     expect(spans[1].textContent?.trim()).toBe("This releases energy.");
   });
 
@@ -99,18 +101,16 @@ describe("<Depth> Component", () => {
     });
 
     const spans = container.querySelectorAll("[data-sentence]");
-    // Immediately after going back, the added sentences of level 0 re-flash as "added"
-    expect(spans[0]).toHaveAttribute("data-sentence", "added");
-    expect(spans[1]).toHaveAttribute("data-sentence", "added");
+    // Step 0 is never highlighted, even when navigating back from a later step
+    expect(spans[0]).toHaveAttribute("data-sentence", "equal");
+    expect(spans[1]).toHaveAttribute("data-sentence", "equal");
 
-    // Wait for the animation frame to clear justReturned state (decay)
     await act(async () => {
       await waitAnimationFrame();
     });
 
-    // Settle to added (no decay per user feedback)
-    expect(spans[0]).toHaveAttribute("data-sentence", "added");
-    expect(spans[1]).toHaveAttribute("data-sentence", "added");
+    expect(spans[0]).toHaveAttribute("data-sentence", "equal");
+    expect(spans[1]).toHaveAttribute("data-sentence", "equal");
   });
 
   it("should render controlled mode and support navigation", async () => {
@@ -170,11 +170,14 @@ describe("<Depth> Component", () => {
 
     const prosePane = container.querySelector("[data-unfold-pane='prose']");
     expect(prosePane).toBeInTheDocument();
-    expect(prosePane).toHaveAttribute("aria-live", "polite");
+    // Only the step announcer is a live region; panes are not re-read on every step.
+    expect(prosePane).not.toHaveAttribute("aria-live");
 
     const codePane = container.querySelector("[data-unfold-pane='code']");
     expect(codePane).toBeInTheDocument();
-    expect(codePane).toHaveAttribute("aria-live", "polite");
+    expect(codePane).not.toHaveAttribute("aria-live");
+    expect(container.querySelectorAll("[aria-live]")).toHaveLength(1);
+    expect(container.querySelector("[data-unfold-announcer]")).toHaveAttribute("aria-live", "polite");
 
     const controls = container.querySelector("[data-unfold-controls]");
     expect(controls).toBeInTheDocument();
@@ -195,6 +198,8 @@ describe("<Depth> Component", () => {
   });
 
   it("should extract label from DepthCode and support data-enter animation on advance", async () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(globalThis, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
     const user = userEvent.setup();
     const { container } = render(
       <Depth defaultIndex={0}>
@@ -220,10 +225,8 @@ describe("<Depth> Component", () => {
     const changedLine = Array.from(codeLines).find(t => t.getAttribute("data-code-line") === "changed" || t.getAttribute("data-code-line") === "added");
     expect(changedLine).toHaveAttribute("data-enter", "true");
 
-    // Wait for animation frame decay
-    await act(async () => {
-      await waitAnimationFrame();
-    });
+    expect(frames).toHaveLength(1);
+    act(() => frames[0](0));
 
     // Check data-enter is removed from the line
     expect(changedLine).not.toHaveAttribute("data-enter");
@@ -277,5 +280,52 @@ describe("<Depth> Component", () => {
     const codeLines = container.querySelectorAll("[data-code-line]");
     expect(codeLines).toHaveLength(1);
     expect(codeLines[0]).toHaveAttribute("data-code-line", "equal");
+  });
+
+  it("should respect diffScope prop ('code', 'prose', 'none')", () => {
+    const { container: codeOnly } = render(
+      <Depth defaultIndex={1} diffScope="code">
+        <DepthLevel label="step 1">Sentence one.</DepthLevel>
+        <DepthLevel label="step 2">Sentence one. Sentence two.</DepthLevel>
+        <DepthCode lang="js">{"const x = 1;"}</DepthCode>
+        <DepthCode lang="js">{"const x = 1;\nconst y = 2;"}</DepthCode>
+      </Depth>
+    );
+
+    const sentencesCodeOnly = codeOnly.querySelectorAll("[data-sentence]");
+    expect(sentencesCodeOnly[1]).toHaveAttribute("data-sentence", "equal");
+
+    const codeLinesCodeOnly = codeOnly.querySelectorAll("[data-code-line]");
+    expect(codeLinesCodeOnly[1]).toHaveAttribute("data-code-line", "added");
+
+    const { container: proseOnly } = render(
+      <Depth defaultIndex={1} diffScope="prose">
+        <DepthLevel label="step 1">Sentence one.</DepthLevel>
+        <DepthLevel label="step 2">Sentence one. Sentence two.</DepthLevel>
+        <DepthCode lang="js">{"const x = 1;"}</DepthCode>
+        <DepthCode lang="js">{"const x = 1;\nconst y = 2;"}</DepthCode>
+      </Depth>
+    );
+
+    const sentencesProseOnly = proseOnly.querySelectorAll("[data-sentence]");
+    expect(sentencesProseOnly[1]).toHaveAttribute("data-sentence", "added");
+
+    const codeLinesProseOnly = proseOnly.querySelectorAll("[data-code-line]");
+    expect(codeLinesProseOnly[1]).toHaveAttribute("data-code-line", "equal");
+
+    const { container: noneScope } = render(
+      <Depth defaultIndex={1} diffScope="none">
+        <DepthLevel label="step 1">Sentence one.</DepthLevel>
+        <DepthLevel label="step 2">Sentence one. Sentence two.</DepthLevel>
+        <DepthCode lang="js">{"const x = 1;"}</DepthCode>
+        <DepthCode lang="js">{"const x = 1;\nconst y = 2;"}</DepthCode>
+      </Depth>
+    );
+
+    const sentencesNone = noneScope.querySelectorAll("[data-sentence]");
+    expect(sentencesNone[1]).toHaveAttribute("data-sentence", "equal");
+
+    const codeLinesNone = noneScope.querySelectorAll("[data-code-line]");
+    expect(codeLinesNone[1]).toHaveAttribute("data-code-line", "equal");
   });
 });

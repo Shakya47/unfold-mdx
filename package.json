@@ -1,6 +1,6 @@
 {
   "name": "@unfold-mdx/react",
-  "version": "0.0.2",
+  "version": "0.1.0",
   "description": "Progressive-depth prose & code explanations for React + MDX. Sentence-level diffing, inline code highlights, and Shiki syntax coloring — all headless.",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -8,25 +8,42 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./diff": {
-      "types": "./dist/diff/index.d.ts",
-      "import": "./dist/diff/index.js",
-      "require": "./dist/diff/index.cjs"
+      "import": {
+        "types": "./dist/diff/index.d.ts",
+        "default": "./dist/diff/index.js"
+      },
+      "require": {
+        "types": "./dist/diff/index.d.cts",
+        "default": "./dist/diff/index.cjs"
+      }
     },
     "./shiki": {
-      "types": "./dist/shiki/index.d.ts",
-      "import": "./dist/shiki/index.js",
-      "require": "./dist/shiki/index.cjs"
+      "import": {
+        "types": "./dist/shiki/index.d.ts",
+        "default": "./dist/shiki/index.js"
+      },
+      "require": {
+        "types": "./dist/shiki/index.d.cts",
+        "default": "./dist/shiki/index.cjs"
+      }
     },
     "./theme.css": "./theme.css"
   },
   "files": [
     "dist",
     "theme.css",
+    "llms.txt",
+    "AGENTS.md",
     "README.md",
     "LICENSE"
   ],
@@ -56,7 +73,7 @@
   "author": "Shakya47",
   "license": "MIT",
   "scripts": {
-    "build": "tsup src/index.ts src/diff/index.ts src/shiki/index.ts --format cjs,esm --dts --clean",
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
     "test": "vitest run",
     "prepublishOnly": "pnpm run build && pnpm run test"
   },

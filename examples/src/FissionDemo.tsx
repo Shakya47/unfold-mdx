@@ -1,4 +1,4 @@
-import { Depth, DepthLevel } from "../../src/index.js";
+import { Depth, DepthLevel } from "@unfold-mdx/react";
 
 export default function FissionDemo() {
   return (

@@ -3,7 +3,8 @@
    Import: import 'unfold-mdx/theme.css'
 
    Override points (CSS custom properties):
-     --unfold-ratio           Prose/code split (0–1, default 0.5)
+     --unfold-ratio           Prose share or grid left-column share (0–1, default 0.5)
+     --unfold-vertical-size   Height of a resizable vertical split (default 28rem)
      --unfold-prose-color     Prose text color
      --unfold-prose-muted     Equal-sentence dimmed color
      --unfold-code-bg         Code pane background
@@ -37,6 +38,23 @@
 
 [data-unfold-root][data-orientation="vertical"] [data-unfold-panes] {
   flex-direction: column;
+}
+
+[data-unfold-root][data-grid-layout="auto"][data-orientation="vertical"] > [data-unfold-panes][data-unfold-resizable] {
+  block-size: var(--unfold-vertical-size, 28rem);
+}
+
+[data-unfold-root][data-grid-layout="auto"][data-orientation="vertical"] > [data-unfold-panes][data-unfold-resizable] > [data-unfold-pane] {
+  min-block-size: 0;
+  overflow: auto;
+}
+
+[data-unfold-root][data-grid-layout="auto"][data-orientation="vertical"] > [data-unfold-panes][data-unfold-resizable] > [data-unfold-pane="prose"] {
+  flex: var(--unfold-ratio, 0.5) 1 0px;
+}
+
+[data-unfold-root][data-grid-layout="auto"][data-orientation="vertical"] > [data-unfold-panes][data-unfold-resizable] > [data-unfold-pane="code"] {
+  flex: calc(1 - var(--unfold-ratio, 0.5)) 1 0px;
 }
 
 [data-unfold-root][data-show="both"][data-orientation="horizontal"] [data-unfold-pane="prose"] {
@@ -83,6 +101,8 @@
 }
 
 [data-unfold-pane="code"] code {
+  display: block;
+  min-width: max-content;
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   font-size: 0.875rem;
   line-height: 1.6;
@@ -209,4 +229,208 @@
 [data-unfold-root] > [data-depth-level]:not([data-unfold-active]),
 [data-unfold-root] > pre[data-lang]:not([data-unfold-active]) {
   display: none;
+}
+
+/* ── Configurable Pane Order (T11) ── */
+[data-unfold-root][data-show="both"][data-orientation="horizontal"][data-pane-order="code-prose"] [data-unfold-pane="code"] {
+  flex: calc(1 - var(--unfold-ratio, 0.5));
+}
+
+[data-unfold-root][data-show="both"][data-orientation="horizontal"][data-pane-order="code-prose"] [data-unfold-pane="prose"] {
+  flex: var(--unfold-ratio, 0.5);
+}
+
+[data-unfold-snapshot] > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ── Multi-Pane Grid Layouts (with DepthSlot) ── */
+[data-unfold-root]:is([data-grid-layout="2-left-1-right"], [data-grid-layout="1-left-2-right"]) > [data-unfold-panes] {
+  --unfold-grid-gap: 16px;
+  --unfold-grid-divider: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, calc((100% - var(--unfold-grid-gap)) * var(--unfold-ratio, 0.5))) minmax(0, 1fr);
+  gap: var(--unfold-grid-gap);
+}
+
+[data-unfold-root][data-grid-layout="2-left-1-right"] > [data-unfold-panes] {
+  grid-template-areas:
+    "left-top right"
+    "left-bottom right";
+}
+
+[data-unfold-root][data-grid-layout="1-left-2-right"] > [data-unfold-panes] {
+  grid-template-areas:
+    "left right-top"
+    "left right-bottom";
+}
+
+@media (width > 768px) {
+  [data-unfold-root]:is([data-grid-layout="2-left-1-right"], [data-grid-layout="1-left-2-right"]) > [data-unfold-panes][data-unfold-resizable] {
+    --unfold-grid-gutter: calc(2 * var(--unfold-grid-gap) + var(--unfold-grid-divider));
+    grid-template-columns: minmax(0, calc((100% - var(--unfold-grid-gutter)) * var(--unfold-ratio, 0.5))) var(--unfold-grid-divider) minmax(0, 1fr);
+  }
+
+  [data-unfold-root][data-grid-layout="2-left-1-right"] > [data-unfold-panes][data-unfold-resizable] {
+    grid-template-areas:
+      "left-top divider right"
+      "left-bottom divider right";
+  }
+
+  [data-unfold-root][data-grid-layout="1-left-2-right"] > [data-unfold-panes][data-unfold-resizable] {
+    grid-template-areas:
+      "left divider right-top"
+      "left divider right-bottom";
+  }
+
+  [data-unfold-root]:is([data-grid-layout="2-left-1-right"], [data-grid-layout="1-left-2-right"]) > [data-unfold-panes] > [data-unfold-resizer] {
+    grid-area: divider;
+  }
+}
+
+[data-unfold-root][data-grid-layout="2-left-1-right"] [data-unfold-area="primary"],
+[data-unfold-root][data-grid-layout="2-left-1-right"] [data-unfold-area="left-top"] {
+  grid-area: left-top;
+}
+
+[data-unfold-root][data-grid-layout="2-left-1-right"] [data-unfold-area="secondary"],
+[data-unfold-root][data-grid-layout="2-left-1-right"] [data-unfold-area="left-bottom"] {
+  grid-area: left-bottom;
+}
+
+[data-unfold-root][data-grid-layout="2-left-1-right"] [data-unfold-area="right"] {
+  grid-area: right;
+}
+
+[data-unfold-root][data-grid-layout="1-left-2-right"] [data-unfold-area="primary"],
+[data-unfold-root][data-grid-layout="1-left-2-right"] [data-unfold-area="left"] {
+  grid-area: left;
+}
+
+[data-unfold-root][data-grid-layout="1-left-2-right"] [data-unfold-area="secondary"],
+[data-unfold-root][data-grid-layout="1-left-2-right"] [data-unfold-area="right-top"] {
+  grid-area: right-top;
+}
+
+[data-unfold-root][data-grid-layout="1-left-2-right"] [data-unfold-area="right-bottom"],
+[data-unfold-root][data-grid-layout="1-left-2-right"] [data-unfold-area="right"] {
+  grid-area: right-bottom;
+}
+
+@media (max-width: 768px) {
+  [data-unfold-root]:is([data-grid-layout="2-left-1-right"], [data-grid-layout="1-left-2-right"]) > [data-unfold-panes] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: none;
+  }
+
+  [data-unfold-root]:is([data-grid-layout="2-left-1-right"], [data-grid-layout="1-left-2-right"]) > [data-unfold-panes] > [data-unfold-area] {
+    grid-area: auto;
+  }
+
+  [data-unfold-root]:is([data-grid-layout="2-left-1-right"], [data-grid-layout="1-left-2-right"]) > [data-unfold-panes] > [data-unfold-resizer] {
+    display: none;
+  }
+}
+
+/* ── Resizable Split-Pane Divider ── */
+[data-unfold-resizer] {
+  flex: 0 0 8px;
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+[data-unfold-resizer]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  bottom: 12%;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--unfold-btn-border, rgba(255, 255, 255, 0.16));
+  transition: background 0.15s ease;
+}
+
+[data-unfold-resizer]:hover::after,
+[data-unfold-resizer][data-dragging="true"]::after,
+[data-unfold-resizer]:focus-visible::after {
+  background: var(--unfold-highlight, rgba(56, 189, 248, 0.7));
+}
+
+[data-unfold-resizer]:focus-visible {
+  outline: 2px solid var(--unfold-highlight, rgba(56, 189, 248, 0.7));
+  outline-offset: 2px;
+}
+
+[data-unfold-resizer][aria-orientation="horizontal"] {
+  cursor: row-resize;
+}
+
+[data-unfold-resizer][aria-orientation="horizontal"]::after {
+  left: 12%;
+  right: 12%;
+  top: 50%;
+  bottom: auto;
+  width: auto;
+  height: 2px;
+  transform: translateY(-50%);
+}
+
+@media (max-width: 680px) {
+  [data-unfold-resizer][aria-orientation="vertical"] {
+    display: none;
+  }
+}
+
+/* ── Progressive Visual Highlights (T12) ── */
+[data-unfold-region] {
+  border: 2px solid var(--unfold-highlight, rgba(56, 189, 248, 0.85));
+  border-radius: 6px;
+  background: var(--unfold-highlight-bg, rgba(56, 189, 248, 0.12));
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+[data-unfold-visual-highlight="true"] {
+  outline: 2px solid var(--unfold-highlight, rgba(56, 189, 248, 0.85));
+  outline-offset: 3px;
+  filter: drop-shadow(0 0 6px var(--unfold-highlight, rgba(56, 189, 248, 0.4)));
+}
+
+/* ── Coarse Pointer Touch Targets ── */
+@media (pointer: coarse) {
+  [data-unfold-dot] {
+    position: relative;
+    min-width: 24px;
+    min-height: 44px;
+    background: transparent;
+  }
+
+  [data-unfold-dot]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--unfold-dot-bg, rgba(255, 255, 255, 0.15));
+    transform: translate(-50%, -50%);
+  }
+
+  [data-unfold-dot][data-active="true"] {
+    background: transparent;
+    transform: none;
+  }
+
+  [data-unfold-dot][data-active="true"]::after {
+    background: var(--unfold-dot-active, #38bdf8);
+    transform: translate(-50%, -50%) scale(1.25);
+  }
 }
